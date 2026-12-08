@@ -300,13 +300,15 @@
         <button type="submit" class="submit-btn" id="submitBtn">✅ Submit My Resume for Rewrite</button>
       </form>
 
-      <!-- Success Message (shown after redirect) -->
+      <!-- Success Message (shown after AJAX submit or redirect) -->
       <div class="success-msg" id="successMsg">
         <div style="font-size: 3rem; margin-bottom: 16px;">🎉</div>
         <h2>Submission Received!</h2>
         <p>Thank you! Your order details and job description have been received. We will email your personalized ATS-focused review within the turnaround selected at checkout.</p>
-        <p style="margin-top: 14px;">If you chose to email your resume file directly, send your PDF/DOCX now:</p>
-        <p style="margin-top: 10px;"><a href="mailto:hello@getatsready.com?subject=Resume%20for%20ATS%20Review" class="submit-btn" style="display:inline-block;width:auto;text-decoration:none;">📧 Attach &amp; Email Resume to hello@getatsready.com</a></p>
+        <div id="emailResumePrompt" style="margin-top: 16px;">
+          <p>Next step — attach and email your PDF/DOCX resume now:</p>
+          <p style="margin-top: 10px;"><a id="emailResumeBtn" href="mailto:hello@getatsready.com?subject=Resume%20for%20ATS%20Review" class="submit-btn" style="display:inline-block;width:auto;text-decoration:none;">📧 Attach &amp; Email Resume to hello@getatsready.com</a></p>
+        </div>
         <p style="margin-top: 16px;font-size:0.9rem;color:#475569;">If you don't hear from us within 48 hours, email <strong>hello@getatsready.com</strong> with your payment reference.</p>
       </div>
     </div>
@@ -376,12 +378,24 @@
         .catch(function () {});
     }
 
-    if (window.location.search.includes('submitted=true')) {
+    function showSuccessScreen(payRef, fullName, showEmailBtn) {
       document.getElementById('submitForm').style.display = 'none';
       const payBox = document.getElementById('payBox');
       if (payBox) payBox.style.display = 'none';
+      const emailPrompt = document.getElementById('emailResumePrompt');
+      const emailBtn = document.getElementById('emailResumeBtn');
+      if (emailPrompt) emailPrompt.style.display = showEmailBtn ? 'block' : 'none';
+      if (emailBtn && payRef) {
+        const subject = 'Resume for ATS Review - Ref: ' + payRef + (fullName ? ' (' + fullName + ')' : '');
+        const body = 'Hi GetATSReady team,\n\nAttached is my resume PDF/DOCX for order reference: ' + payRef + '.\n\nThanks,\n' + (fullName || '');
+        emailBtn.href = 'mailto:hello@getatsready.com?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
+      }
       document.getElementById('successMsg').style.display = 'block';
       document.getElementById('formCard').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    if (window.location.search.includes('submitted=true')) {
+      showSuccessScreen('', '', true);
     }
 
     function handleFileSelect(input) {
@@ -433,15 +447,17 @@
       }
     }
 
-    document.getElementById('submitForm').addEventListener('submit', function (e) {
+    document.getElementById('submitForm').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const form = this;
       const linkVal = ((document.getElementById('resumeLink') || {}).value || '').trim();
       const emailLater = !!(document.getElementById('emailResumeLater') && document.getElementById('emailResumeLater').checked);
       const notes = (document.querySelector('textarea[name="special_instructions"]') || {}).value || '';
       const hasLink = /^https?:\/\/[^\s]+/i.test(linkVal) || /https?:\/\/[^\s]+/i.test(notes);
       const err = document.getElementById('resumeSourceError');
       if (!hasLink && !emailLater) {
-        e.preventDefault();
         if (err) {
+          err.textContent = 'Please paste a Google Drive / Dropbox / OneDrive link to your resume, or tick the box to email your PDF/DOCX to hello@getatsready.com.';
           err.style.display = 'block';
           err.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         }
@@ -449,10 +465,48 @@
         return;
       }
       if (err) err.style.display = 'none';
-      window.__atsIntakeSubmitted = true;
+      document.getElementById('submissionTime').value = new Date().toISOString();
       const btn = document.getElementById('submitBtn');
+      const originalBtnText = btn.textContent;
       btn.textContent = 'Submitting...';
       btn.disabled = true;
+
+      try {
+        const res = await fetch(form.action, {
+          method: 'POST',
+          headers: { 'Accept': 'application/json' },
+          body: new FormData(form)
+        });
+        if (res.ok) {
+          window.__atsIntakeSubmitted = true;
+          const payRef = ((form.querySelector('input[name="payment_ref"]') || {}).value || '').trim();
+          const fullName = ((form.querySelector('input[name="full_name"]') || {}).value || '').trim();
+          showSuccessScreen(payRef, fullName, emailLater || !hasLink);
+        } else {
+          let msg = 'Something went wrong submitting the form. Please try again or email hello@getatsready.com with your payment reference.';
+          try {
+            const data = await res.json();
+            if (data && data.errors && data.errors.length) {
+              msg = data.errors.map(function (item) { return item.message; }).join(' ');
+            }
+          } catch (_) {}
+          if (err) {
+            err.textContent = msg;
+            err.style.display = 'block';
+            err.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          }
+          btn.textContent = originalBtnText;
+          btn.disabled = false;
+        }
+      } catch (networkErr) {
+        if (err) {
+          err.textContent = 'Network error while submitting. Please check your connection and try again, or email hello@getatsready.com with your payment reference.';
+          err.style.display = 'block';
+          err.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+        btn.textContent = originalBtnText;
+        btn.disabled = false;
+      }
     });
   </script>
 </body>
