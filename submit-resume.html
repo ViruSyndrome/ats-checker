@@ -215,7 +215,7 @@
     <div class="form-card" id="formCard">
       <h2>Your Details</h2>
 
-      <form id="submitForm" action="https://formspree.io/f/mdeogkpb" method="POST" enctype="multipart/form-data">
+      <form id="submitForm" action="https://formspree.io/f/mdeogkpb" method="POST">
 
         <!-- Hidden timestamp for audit trail -->
         <input type="hidden" name="_subject" value="New ATS Pro Resume Submission">
@@ -269,21 +269,16 @@
           </div>
         </div>
 
-        <!-- Resume Upload -->
+        <!-- Resume Link or Email Delivery (no Formspree paid file-upload required) -->
         <div class="field-group">
-          <label>Upload Your Current Resume <span class="req">*</span></label>
-          <div class="upload-box" onclick="document.getElementById('resumeFile').click()">
-            <input type="file" id="resumeFile" name="resume_file" accept=".pdf,.doc,.docx" onchange="handleFileSelect(this)">
-            <div class="upload-box-label">
-              <strong>Click to upload</strong> your resume (PDF or Word)<br>
-              <span class="or-link">Max 5MB · PDF, DOC, DOCX</span>
-            </div>
-          </div>
-          <div class="file-preview" id="filePreview">
-            <span>📄</span><span id="fileName"></span>
-          </div>
-          <p id="resumeSourceError" style="display:none;color:#b91c1c;font-size:0.88rem;margin-top:8px;" role="alert">Upload a resume file or paste a Google Drive / Dropbox share link in Special Instructions.</p>
-          <span class="hint">Can't upload? Instead, paste a Google Drive / Dropbox share link in "Special Instructions" below.</span>
+          <label for="resumeLink">Resume Share Link (Google Drive / Dropbox / OneDrive)</label>
+          <input type="url" id="resumeLink" name="resume_link" placeholder="https://drive.google.com/file/d/... (set sharing to 'Anyone with the link')">
+          <span class="hint">Prefer attaching your PDF/DOCX by email instead? Tick the box below and email your file to <strong>hello@getatsready.com</strong> right after submitting.</span>
+          <label style="display:flex;align-items:flex-start;gap:10px;margin-top:10px;font-weight:500;cursor:pointer;">
+            <input type="checkbox" id="emailResumeLater" name="resume_delivery_method" value="Will email PDF/DOCX to hello@getatsready.com" style="width:18px;height:18px;margin-top:2px;flex-shrink:0;">
+            <span>I will email my resume PDF/DOCX directly to <strong>hello@getatsready.com</strong> with my Payment Reference.</span>
+          </label>
+          <p id="resumeSourceError" style="display:none;color:#b91c1c;font-size:0.88rem;margin-top:8px;" role="alert">Please paste a Google Drive / Dropbox / OneDrive link to your resume, or tick the box to email your PDF/DOCX to hello@getatsready.com.</p>
         </div>
 
         <!-- Extra Notes -->
@@ -309,8 +304,10 @@
       <div class="success-msg" id="successMsg">
         <div style="font-size: 3rem; margin-bottom: 16px;">🎉</div>
         <h2>Submission Received!</h2>
-        <p>Thank you! Your resume and job description have been received. We will email your personalized ATS-focused review within the turnaround selected at checkout.</p>
-        <p style="margin-top: 16px;">If you don't hear from us within 48 hours, email us at <strong>hello@getatsready.com</strong> with your payment reference.</p>
+        <p>Thank you! Your order details and job description have been received. We will email your personalized ATS-focused review within the turnaround selected at checkout.</p>
+        <p style="margin-top: 14px;">If you chose to email your resume file directly, send your PDF/DOCX now:</p>
+        <p style="margin-top: 10px;"><a href="mailto:hello@getatsready.com?subject=Resume%20for%20ATS%20Review" class="submit-btn" style="display:inline-block;width:auto;text-decoration:none;">📧 Attach &amp; Email Resume to hello@getatsready.com</a></p>
+        <p style="margin-top: 16px;font-size:0.9rem;color:#475569;">If you don't hear from us within 48 hours, email <strong>hello@getatsready.com</strong> with your payment reference.</p>
       </div>
     </div>
   </div>
@@ -437,18 +434,18 @@
     }
 
     document.getElementById('submitForm').addEventListener('submit', function (e) {
-      const fileInput = document.getElementById('resumeFile');
+      const linkVal = ((document.getElementById('resumeLink') || {}).value || '').trim();
+      const emailLater = !!(document.getElementById('emailResumeLater') && document.getElementById('emailResumeLater').checked);
       const notes = (document.querySelector('textarea[name="special_instructions"]') || {}).value || '';
-      const hasFile = fileInput && fileInput.files && fileInput.files.length > 0;
-      const hasDriveLink = /https?:\/\/[^\s]+/i.test(notes) && /(drive\.google|dropbox\.com|docs\.google)/i.test(notes);
+      const hasLink = /^https?:\/\/[^\s]+/i.test(linkVal) || /https?:\/\/[^\s]+/i.test(notes);
       const err = document.getElementById('resumeSourceError');
-      if (!hasFile && !hasDriveLink) {
+      if (!hasLink && !emailLater) {
         e.preventDefault();
         if (err) {
           err.style.display = 'block';
           err.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         }
-        if (params.get('tier')) notifyIntakeTrouble('submit_blocked_no_file_or_drive_link');
+        if (params.get('tier')) notifyIntakeTrouble('submit_blocked_no_resume_link_or_email_confirm');
         return;
       }
       if (err) err.style.display = 'none';
